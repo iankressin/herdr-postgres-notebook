@@ -65,7 +65,7 @@ The tab has two parts side by side.
 
   **Auto** picks Big numbers for one row, Columns when there is a date, Bars when there is a label, Scatter for two numbers, Histogram for one, and Count for text or dates alone. Identifiers, code, prose and URLs never become an axis or a series. One-number charts show **Measure** chips. Several-number charts show **Numbers** chips that turn series on and off, one to six. Both save column names. A series' color is its place among the numbers, from `ansi4, ansi3, ansi5, ansi6, ansi2, ansi1`, so it keeps its color when another is turned off. Bars are at most 24px thick, 2px apart, rounded 4px at the data end. Gridlines sit at 0, 50% and 100%, with a 52px y-axis labelled top, middle and bottom. When the values cross zero, the middle label and line move to zero, and the zero line is stronger. A zero within 14px of either end keeps its line but not its label. Every mark has a tooltip, and lines have a full-height hover column per point. On a date or number axis, columns are summed into equal slices when two points are closer than a fiftieth of the span. Evenly spaced points are summed a whole number at a time, so no slice holds an extra one. The chart says when it sums or averages.
 - **Summary.** One line per column: name, what it holds (numbers, dates, yes or no, JSON, code, categories, identifiers, text), filled %, distinct count, then range and average, or the most common value.
-- **Table.** Rules above and below, no vertical lines. Numbers sit on the right in mono. Ids and code are in mono and muted. Dates read as "Nov 11 · 21:05". Empty values show "—". Booleans read as true or false.
+- **Table.** Rules above and below, no vertical lines. Numbers sit on the right in mono. Ids and code are in mono and muted. Dates read as "Nov 11 · 21:05". Empty values show "—". Booleans read as true or false. The rows sit in a box at most 420px tall. When it holds more rows than it shows, the mouse wheel over the rows scrolls only the table, not the page. Sideways scrolling over the table never moves the page.
 - **Asking an agent.**
   - **Agents.** Each tab calls `knownAgents()` once and keeps the installed ones. The pick is the shared key `pg.agent`; with none picked, the first in the list, which is the one started most.
   - **Asking.** Enter or the pill sends; Esc, or the button again, closes the box. A new query is added first, its SQL the request as `-- ` comment lines, then the job starts. Each query has at most one job; a new one stops the old one. Removing a query, changing the server or closing the tab stops its agent.
@@ -117,6 +117,7 @@ The tab has two parts side by side.
 - Menu rows act on `on_mouse_down`, not `on_click`.
 - Text wraps only when every flex parent has `min_w(0)`.
 - The SQL block's height counts wrapped lines: about 8.2px per character at 13.5px mono, and 24px per line, measured with `on_size_change`.
+- GPUI gives a wheel event to every scroll area under the pointer, so the page scrolls along with the table unless the table stops the event (`on_scroll_wheel` with `cx.stop_propagation()`). Handlers on an element run after those inside it, so the sideways stop goes on a wrapper around the table's sideways scroll area: the table moves first, then the event stops.
 - psql gives booleans as `t`/`f` and nulls as `<<NULL>>`. Values over 600 characters are cut.
 - Fonts in `fonts/` load when Herdr starts or the look changes (theme or zoom).
 - `herdr-app check` renders once with no notebook loaded. Look at the real thing with `herdr-app shot`.
@@ -144,3 +145,4 @@ The tab has two parts side by side.
 13. In a new work folder, Claude Code's trust question shows as "has not started" within 10 seconds, and answering it lets the job finish.
 14. A permission-denied error has no **Fix with AI**.
 15. After closing the tab, `hc ls --json` lists no terminal labelled `pg.job`.
+16. In a notebook taller than the window, the wheel over a 30-row table scrolls only the table, and over a 3-row table it scrolls the page.

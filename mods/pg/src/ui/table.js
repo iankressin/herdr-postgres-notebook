@@ -8,6 +8,14 @@ import { naturalTime } from "../results/time.js";
 import { alpha, mono } from "./kit.js";
 
 const ROW = 36;
+const BODY = 420;
+
+// GPUI gives a wheel event to every scroll area under the pointer, so without these the notebook
+// page moves along with the table. The rows keep up-and-down scrolling when they have more to show;
+// sideways scrolling always stays with the table, since the page only scrolls down. Handlers on an
+// element run after those inside it, so keepSideways sits on a wrapper: the table moves, then the event stops.
+const keepVertical = (e, cx) => { if (Math.abs(e.delta.y) >= Math.abs(e.delta.x)) cx.stop_propagation(); };
+const keepSideways = (e, cx) => { if (Math.abs(e.delta.x) > Math.abs(e.delta.y)) cx.stop_propagation(); };
 
 function value(v, kind, col, t) {
   if (v === null || v === "") return div().text_color(t.dim).child("—");
@@ -43,7 +51,7 @@ export function printedTable(id, result, t) {
   const w = columnWidths(result);
   const total = w.reduce((a, b) => a + b, 0);
   const rule = (strength) => div().h(1).w_full().bg(alpha(t.foreground, strength));
-  return div().id(`pg-x-${id}`).w_full().overflow_x_scrollbar()
+  return div().w_full().on_scroll_wheel(keepSideways).child(div().id(`pg-x-${id}`).w_full().overflow_x_scrollbar()
     .child(v_flex().min_w(total)
       .child(rule(0.22))
       .child(h_flex().h(36).children(header.map((name, i) => h_flex().w(w[i]).flex_none().pr(16).items_center()
@@ -51,12 +59,13 @@ export function printedTable(id, result, t) {
         .child(div().truncate().text_size(12).font_semibold().text_color(t.muted).child(name)))))
       .child(rule(0.1))
       // Only the rows on screen are drawn, so a result of any size scrolls smoothly.
-      .child(v_flex().relative().w_full().h(Math.min(420, rows.length * ROW))
+      .child(v_flex().relative().w_full().h(Math.min(BODY, rows.length * ROW))
+        .when(rows.length * ROW > BODY, (e) => e.on_scroll_wheel(keepVertical))
         .child(v_virtual_list(`pg-y-${id}`, rows.length, ROW, (r) => String(r), (range) => rows.slice(range.start, range.end).map((row, k) => {
           const r = range.start + k;
           return h_flex().id(`pg-r-${id}-${r}`).w_full().h(ROW).flex_none().border_b(1).border_color(alpha(t.border, 0.5)).text_size(13.5).hover((st) => st.bg(t.hover))
             .children(row.map((v, i) => h_flex().w(w[i]).flex_none().h_full().pr(16).items_center().min_w(0).child(value(v, kinds[i], prof.cols[i], t))));
         })).size_full())
         .child(Scrollbar.vertical(`pg-y-${id}`).absolute().inset_0()))
-      .child(rule(0.22)));
+      .child(rule(0.22))));
 }
