@@ -63,6 +63,21 @@ test("file: a query's chart, x and series round-trip, and a new query has none",
   assert.deepEqual([read.chart, read.x, read.series], ["stacked", "region", ["revenue", "cost"]]);
 });
 
+test("file: a query's editor height round-trips, and a new query has none", () => {
+  assert.equal(newQuery("q_x", "select 1").height, null);
+  const doc = updateQuery(sample(), "n_daily", "q_1", { height: 312 }, NOW);
+  assert.equal(parseDoc(serialize(doc)).doc.notebooks.find((n) => n.id === "n_daily").queries[0].height, 312);
+});
+
+test("file: an editor height that is not a positive number reads as null", () => {
+  const raw = JSON.parse(serialize(sample()));
+  const query = raw.notebooks.find((n) => n.id === "n_daily").queries[0];
+  for (const height of [0, -40, "300", null, Infinity, undefined]) {
+    query.height = height;
+    assert.equal(parseDoc(JSON.stringify(raw)).doc.notebooks.find((n) => n.id === "n_daily").queries[0].height, null);
+  }
+});
+
 test("file: an x that is not text reads as null", () => {
   const raw = JSON.parse(serialize(sample()));
   const query = raw.notebooks.find((n) => n.id === "n_daily").queries[0];

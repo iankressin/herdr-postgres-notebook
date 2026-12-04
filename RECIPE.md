@@ -20,7 +20,7 @@ The tab has two parts side by side.
 - The notebook's name in Source Serif 4, 36px, semibold. Under it, its folder path in muted text (`Ops / Daily checks`) and "Read-only. Nothing here can change the database." On the right, **Run all**.
 - Each query has:
   - A title row: the title in Source Serif 4, 22px; the **Table · Chart · Summary** switch, which shows once there are rows; a × to remove the query; the **Run** pill (`solid`, with ⌘↵); and **Edit with AI** (see below).
-  - The SQL block: editable, `theme().canvas`, radius 12, a 55% accent border while focused, soft wrap.
+  - The SQL block: editable, `theme().canvas`, radius 12, a 55% accent border while focused, soft wrap. It grows with its SQL up to 380px. Dragging its bottom edge sets its height, from 78 to 1600px, saved with the query. On hover the edge shows a row-resize cursor and a 40×4px pill, `foreground` at 30% (accent at 80% while dragging). A double-click on the edge makes the block fit its SQL again.
   - Then the error ("The query failed" in `ansi1`, the message in mono), "No rows.", or the result in the chosen view. Last comes the result line, for example `50 rows · 4 columns · 33 ms`.
   - A result too big to show in full gets a question instead of a view: an `ansi3` dot and "This result is too big to show in full", then "As CSV it is 152 MB. Herdr can show its first 30,000 rows.", then three 28px buttons: **Show the first 30,000 rows** (play icon, `foreground` at 7%), **Save all as CSV** (download icon) and **Discard** (trash icon). After Show, the result line reads `First 30,000 rows of a 152 MB result · 5 columns · 5946 ms · Save all as CSV`. After Save, it says `Saved whole to ~/Downloads/<title>.csv`. After Discard, the query says "Discarded a 152 MB result."
 - At the end, **Add a query** and **Ask AI for a query** side by side. An empty notebook says "Click a table on the left, add a query, or ask AI to write one."
@@ -96,7 +96,7 @@ The tab has two parts side by side.
 - **Agents:** `hc run` starts one per job (see How it behaves); `hc kill` stops it.
 - **herdr:** `knownAgents`, `hc`, `terminals`, `run("terminal.peek")`, `exec`, `readTextFile`, `writeTextFile` (with `expected`), `watchFolder`, `notify`, `appHome`, `home`, `shared`/`setShared` (`pg.server`, `pg.agent`), `run` (`tab.select`, `tab.new`), `spaces`, `theme`, `settings`, `props`.
 - **gpui-base:** `EditorState`/`Editor` (SQL, soft wrap), `InputState`/`Input`, `v_virtual_list` with `Scrollbar` (the result table), and `Popup` (the row menu, anchored `top_right`; the agent menu, anchored `top_left`).
-- **File shape (version 1):** `{ version, server, database, lastOpened, folders: [{id, name, parent, open}], notebooks: [{id, name, folder, created, updated, queries: [{id, title, sql, view, measure, chart, x, series}]}] }`. `view` is null, "table", "chart" or "summary". `measure` is a column name or null. `chart` is a chart type's key, or null for Auto. `x` is the column a chart runs along, or null for its usual one. `series` is a list of column names, or null for the first four numbers.
+- **File shape (version 1):** `{ version, server, database, lastOpened, folders: [{id, name, parent, open}], notebooks: [{id, name, folder, created, updated, queries: [{id, title, sql, view, measure, chart, x, series, height}]}] }`. `view` is null, "table", "chart" or "summary". `measure` is a column name or null. `chart` is a chart type's key, or null for Auto. `x` is the column a chart runs along, or null for its usual one. `series` is a list of column names, or null for the first four numbers. `height` is the SQL block's height in px once dragged, or null to fit the SQL.
 - **Art:** `icons/*.svg` (24 viewBox, stroke 2, round caps, `currentColor`), with one `icons/chart-<key>.svg` per chart type. `fonts/` holds Source Serif 4 Regular and Semibold (SIL OFL, `fonts/OFL.md`).
 
 ## Watch out
@@ -118,6 +118,7 @@ The tab has two parts side by side.
 - Text wraps only when every flex parent has `min_w(0)`.
 - The SQL block's height counts wrapped lines: about 8.2px per character at 13.5px mono, and 24px per line, measured with `on_size_change`.
 - GPUI gives a wheel event to every scroll area under the pointer, so the page scrolls along with the table unless the table stops the event (`on_scroll_wheel` with `cx.stop_propagation()`). Handlers on an element run after those inside it, so the sideways stop goes on a wrapper around the table's sideways scroll area: the table moves first, then the event stops.
+- Dragging the SQL block's edge: attach `on_window_mouse_move` and `on_window_mouse_up` only while a drag is on, since they hear every move in the window. Event positions are window pixels, so divide the distance by `settings().zoom`. End the drag on a move that reports no left button, in case the release happened outside the window. Save once, on release, and only if the height changed.
 - psql gives booleans as `t`/`f` and nulls as `<<NULL>>`. Values over 600 characters are cut.
 - Fonts in `fonts/` load when Herdr starts or the look changes (theme or zoom).
 - `herdr-app check` renders once with no notebook loaded. Look at the real thing with `herdr-app shot`.
@@ -132,7 +133,7 @@ The tab has two parts side by side.
 
 1. `node --test` passes in `mods/pg/`, and `herdr-app check mods/pg` passes.
 2. On any database: make two folders, one inside the other; make three notebooks; rename one; move one into the inner folder; duplicate one; delete the outer folder and see its contents move up; delete a notebook after the inline question.
-3. After quitting and restarting Herdr, the folders, notebooks, queries, chosen views, charts, x columns, measures and series are all there, and the tab opens on the last notebook.
+3. After quitting and restarting Herdr, the folders, notebooks, queries, chosen views, charts, x columns, measures, series and dragged SQL heights are all there, and the tab opens on the last notebook.
 4. Two tabs on the same database: a rename in one shows in the other within two seconds.
 5. Each of the 15 chart types draws for a query it fits, and the picker offers only the types that fit. On a result with a date, a label and two numbers, **By** moves Columns from the date to the label. A chart with negative values labels its zero line "0". A failing query shows its error. An empty result shows "No rows."
 6. A query returning 60,000 rows asks whether to show its first 50,000. Show draws them as a chart without "This view could not be re-rendered". Save all as CSV puts the whole result in `~/Downloads`. Discard deletes its file. A 2-million-row query in the same notebook gets the room that is left. A query that runs for 12 seconds finishes.
@@ -146,3 +147,4 @@ The tab has two parts side by side.
 14. A permission-denied error has no **Fix with AI**.
 15. After closing the tab, `hc ls --json` lists no terminal labelled `pg.job`.
 16. In a notebook taller than the window, the wheel over a 30-row table scrolls only the table, and over a 3-row table it scrolls the page.
+17. Dragging a SQL block's bottom edge to about 300px keeps that height after a restart. A double-click on the edge makes the block fit its SQL again.

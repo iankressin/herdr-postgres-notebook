@@ -343,6 +343,13 @@ export default class Pg extends View {
     cx.notify();
   }
 
+  // A height in px from dragging the SQL box's bottom edge; null goes back to fitting the SQL.
+  setEditorHeight(query, height, cx) {
+    const { nbId } = this;
+    this.change((d) => nb.updateQuery(d, nbId, query.id, { height }, now()), cx);
+    cx.notify();
+  }
+
   // The measure is saved by column name, so it survives the columns moving around.
   setMeasure(query, measure, cx) {
     const { nbId } = this;

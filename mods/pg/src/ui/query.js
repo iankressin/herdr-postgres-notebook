@@ -2,7 +2,7 @@
 // or a summary, and the result line.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Editor, Input } from "gpui-base";
-import { home } from "herdr";
+import { home, settings } from "herdr";
 import { queryTitle } from "../notebooks/document.js";
 import { chartPreparations } from "../charts/prepare.js";
 import { defaultView, plan } from "../charts/plan.js";
@@ -101,16 +101,64 @@ function runButton(view, cell, t) {
     .when(!cell.running, (e) => e.child(div().text_size(11.5).font_weight(400).opacity(0.55).child("⌘↵")));
 }
 
+const SQL_MIN = 78;
+const SQL_MAX = 1600;
+const clampSql = (h) => Math.round(Math.min(SQL_MAX, Math.max(SQL_MIN, h)));
+
+// The box fits its SQL, up to 380px, until someone drags its bottom edge; then it keeps that height.
 // Wrapped lines count too, so the block is measured once laid out: about 8.2px per character
 // at 13.5px mono, 24px per line.
-function sqlBlock(cell, t) {
+function sqlHeight(query, cell) {
+  if (cell.drag) return cell.drag.height;
+  if (query.height) return clampSql(query.height);
   const sql = cell.editor.value();
   const perLine = Math.max(30, Math.floor(((cell.edWidth ?? 900) - 28) / 8.2));
   const lines = Math.max(2, sql.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / perLine)), 0));
-  return keepFocus(div().id(`pg-ed-${cell.id}`).h(Math.min(380, lines * 24 + 30)).px(10).py(12).rounded(12).bg(t.canvas)
+  return Math.min(380, lines * 24 + 30);
+}
+
+// A drag that did not move saves nothing, so a click on the edge leaves the box fitting its SQL.
+function endDrag(view, query, cell, cx) {
+  const { from, height } = cell.drag;
+  cell.drag = null;
+  if (height !== from) view.setEditorHeight(query, height, cx);
+  else cx.notify();
+}
+
+// The bottom edge: drag it to set the height, double-click it to fit the SQL again. Event
+// positions are window pixels, so the distance is divided by the zoom.
+function resizeEdge(view, query, cell, height, t) {
+  const shown = Boolean(cell.drag) || cell.edgeHover;
+  return h_flex().id(`pg-ed-edge-${cell.id}`).absolute().left(0).right(0).bottom(-6).h(12).justify_center().items_center().cursor_row_resize()
+    .on_hover((on, cx) => { cell.edgeHover = on; cx.notify(); })
+    .on_mouse_down("left", (e, cx) => {
+      cx.stop_propagation();
+      if (e.click_count >= 2) {
+        cell.drag = null;
+        view.setEditorHeight(query, null, cx);
+        return;
+      }
+      cell.drag = { y: e.position.y, from: height, height };
+      cx.notify();
+    })
+    .when(shown, (e) => e.child(div().w(40).h(4).rounded_full().bg(cell.drag ? alpha(t.accent, 0.8) : alpha(t.foreground, 0.3))));
+}
+
+function sqlBlock(view, query, cell, t) {
+  const height = sqlHeight(query, cell);
+  return keepFocus(div().id(`pg-ed-${cell.id}`).relative().h(height).px(10).py(12).rounded(12).bg(t.canvas)
     .border_1().border_color(cell.focused ? alpha(t.accent, 0.55) : CLEAR)
     .on_size_change((size, cx) => { if (Math.abs((cell.edWidth ?? 0) - size.width) > 4) { cell.edWidth = size.width; cx.notify(); } })
-    .child(Editor.new(cell.editor).size_full()));
+    // Only while dragging: these hear every pointer move in the window.
+    .when(Boolean(cell.drag), (e) => e
+      .on_window_mouse_move((m, cx) => {
+        if (m.pressed_button !== "left") return endDrag(view, query, cell, cx);
+        const next = clampSql(cell.drag.from + (m.position.y - cell.drag.y) / (Number(settings().zoom) || 1));
+        if (next !== cell.drag.height) { cell.drag.height = next; cx.notify(); }
+      })
+      .on_window_mouse_up("left", (_m, cx) => endDrag(view, query, cell, cx)))
+    .child(Editor.new(cell.editor).size_full())
+    .child(resizeEdge(view, query, cell, height, t)));
 }
 
 // A query the server refused can go to an agent to fix, unless one is already on it.
@@ -141,7 +189,7 @@ export function querySection(view, query, cell, t) {
       .child(editButton(view, query, t)))
     .when(view.asking === query.id, (e) => e.child(composer(view, query.id, t)))
     .when(Boolean(job) && !job.done, (e) => e.child(jobStrip(view, query, job, t)))
-    .child(sqlBlock(cell, t))
+    .child(sqlBlock(view, query, cell, t))
     .when(Boolean(job?.done), (e) => e.child(doneLine(view, query, job, t)))
     .when(Boolean(cell.error), (e) => e.child(errorBlock(view, query, cell, cell.fixable && (!job || Boolean(job.done || job.failed)), t)))
     .when(asking, (e) => e.child(askBlock(view, query, cell, t)))

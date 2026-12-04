@@ -23,7 +23,7 @@ export class QuerySession {
     // { bytes, file, saved, saving, choice: "ask" | "show" | "drop" }; `file` is psql's whole result.
     // `temp`: psql's file while the result is being read.
     // `fixable`: the server refused the query itself, so an agent may fix it; `errorDetail` is psql's whole message.
-    const cell = { id: query.id, running: false, result: null, error: null, errorDetail: null, fixable: false, ms: null, token: 0, edWidth: null, focused: false, held: NOTHING, cut: null, temp: null };
+    const cell = { id: query.id, running: false, result: null, error: null, errorDetail: null, fixable: false, ms: null, token: 0, edWidth: null, focused: false, drag: null, edgeHover: false, held: NOTHING, cut: null, temp: null };
     holders.add(cell);
     cell.editor = this.createEditor(query.sql);
     cell.editor.on("focus", (_e, cx) => { this.view.active = query.id; cell.focused = true; cx.notify(); });
